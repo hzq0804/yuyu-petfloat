@@ -1,0 +1,399 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%;-webkit-tap-highlight-color:transparent}
+  #wrap{position:relative;width:100%;height:100%}
+  /* 上方 52px 留给气泡，剩下的高度和原来一样，鱼的大小不变 */
+  #stage{position:absolute;left:0;bottom:0;width:100%;height:calc(100% - 52px)}
+  video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center;background:transparent;
+       opacity:0;transition:opacity .18s linear;backface-visibility:hidden;will-change:opacity,transform;transform:translateZ(0)}
+  /* 拖动时用的定格图，取景和视频完全一致，切换看不出差别 */
+  #still{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center;
+       display:none;transform-origin:50% 80%;will-change:transform}
+  #still.struggle{animation:struggle .3s ease-in-out infinite alternate}
+  @keyframes struggle{from{transform:rotate(-3.5deg) translateY(0)}to{transform:rotate(3.5deg) translateY(-1.5%)}}
+  #img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;display:none;
+       animation:bob 3.2s ease-in-out infinite alternate;will-change:transform}
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-3%)}}
+  #bubble{position:absolute;left:0;right:0;margin:0 auto;top:1px;width:max-content;
+    transform:translateY(2px) scale(.92);
+    transform-origin:50% 100%;max-width:92%;box-sizing:border-box;padding:5px 10px;border-radius:11px;
+    background:rgba(255,255,255,.97);color:#1b2430;
+    font:600 12.5px/1.28 system-ui,-apple-system,sans-serif;text-align:center;
+    box-shadow:0 3px 10px rgba(0,0,0,.26);opacity:0;
+    transition:opacity .18s ease,transform .18s ease;
+    pointer-events:none;word-break:break-word}
+  #bubble.on{opacity:1;transform:translateY(0) scale(1)}
+  /* 贴边：只留一小条在屏幕内，鱼身也挪到那一侧 */
+  /* 贴边时只留下脑袋，身体藏在屏幕外 */
+  body.dockL #stage,body.dockR #stage{
+    -webkit-clip-path:none;clip-path:none}
+  body.dockL #bubble,body.dockR #bubble{opacity:0 !important}
+  #fx{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:9}
+  .sp{position:absolute;font-size:16px;line-height:1;animation:fly 2s ease-out forwards}
+  @keyframes fly{0%{opacity:0;transform:translateY(6px) scale(.5)}18%{opacity:1}
+    100%{opacity:0;transform:translateY(-42px) scale(1.3)}}
+  #bubble:after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;
+    border:5px solid transparent;border-top-color:rgba(255,255,255,.97);border-bottom:0}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <video id="vA" muted playsinline autoplay preload="auto"></video>
+    <video id="vB" muted playsinline autoplay preload="auto"></video>
+    <img id="still" src="drag_still.png" alt="">
+    <img id="img" src="character.png" alt="">
+  </div>
+  <div id="fx"></div>
+  <div id="bubble"></div>
+</div>
+<script src="anims.js"></script>
+<script>
+  var eco = /(?:^|[?&])eco=1/.test(location.search);
+  var IDLE = ['idle_breathe.webm', 'idle1.webm', 'idle2.webm'];
+  var TAP = ['click1.webm', 'click2.webm', 'click3.webm', 'click4.webm', 'click5.webm',
+             'act_fish.webm', 'act_dance.webm', 'act_scare.webm', 'act_think.webm'];
+  var WALK = ['walk_float.webm', 'walk_crab.webm', 'walk_run.webm'];
+  var DRAG = 'drag.webm';
+
+  /* ---------------- 台词库 ---------------- */
+  var LINES = {
+    day: [
+      '今天的水温刚刚好',
+      '我在数泡泡，数到第几了',
+      '有点想吃东西，但我不说',
+      '你忙你的，我自己玩',
+      '刚才好像有只鱼游过去了',
+      '这个屏幕好硬啊',
+      '我在假装很忙',
+      '尾巴有点酸',
+      '要不要一起摸会儿鱼',
+      '你打字好快，我看不清',
+      '我这条鱼，身材管理失败',
+      '有人吗…算了，没有也行',
+      '发呆中，请勿打扰',
+      '我刚刚眨了一下眼，你看见没',
+      '想吃白饭',
+      '今天的云是什么味道',
+      '游了一圈，又回到这个地方',
+      '我好像有点胖了',
+      '摸鱼是正经事',
+      '别看我，我只是在呼吸'
+    ],
+    night: [
+      '你还不睡啊',
+      '夜里水好静',
+      '我睁着眼睛在睡觉',
+      '再刷五分钟就睡，说的是你',
+      '别熬了，眼睛会累',
+      '我假装已经睡着了',
+      '半夜的水有点凉',
+      '屏幕这么亮，我睡不着',
+      '呼…呼…（装睡）',
+      '晚安，其实是早安',
+      '这个点，只有我陪你',
+      '天快亮了吧',
+      '做个好梦，我先游一圈'
+    ],
+    lonely: [
+      '……',
+      '你是不是把我忘了',
+      '我一个人游了好久',
+      '我在这儿哦',
+      '还在吗',
+      '我数到一千零一条泡泡了',
+      '不理我也行，我就在这儿',
+      '有点无聊',
+      '喂，看我一眼',
+      '我唱歌你听不见吧',
+      '安静得能听见水声'
+    ],
+    tap: [
+      '！别戳',
+      '痒痒的',
+      '再戳我就装死',
+      '干什么呀',
+      '我在呢我在呢',
+      '摸头可以，别摸肚子',
+      '哎呀，被你发现我在偷懒',
+      '有事吗？没事我继续发呆',
+      '戳一下一块钱',
+      '咕噜咕噜（吐了个泡）',
+      '轻点，我是玻璃心的鱼'
+    ],
+    rare: [
+      '其实我不是鱼',
+      '我想去看看海',
+      '有一天我会变成一只鸟',
+      '你知道吗，我其实会飞',
+      '我怀疑这个屏幕是假的',
+      '如果我不见了，你会找我吗',
+      '我梦见自己很长很长'
+    ]
+  };
+
+  /* 双视频层：切换动作时新的一层在旧的上面淡入，旧的等淡完再停，
+     全程没有任何一帧是空的，所以不会再闪黑边/白边 */
+  var vids = [document.getElementById('vA'), document.getElementById('vB')];
+  var cur = 0;
+  var v = vids[0];
+  var img = document.getElementById('img');
+  var still = document.getElementById('still');
+  var bub = document.getElementById('bubble');
+  var busy = false, bubbleTimer = 0, talkTimer = 0, docked = false;
+  var walking = false, dragging = false, facing = 1, dockSide = '';
+  var stage = document.getElementById('stage');
+
+  /* 镜像 + 贴边位移合成一个 transform，避免互相覆盖 */
+  var dockTilt = 55;
+  var snapUntil = 0;   // 这段时间内改 transform 不带动画，防止贴边时整层重绘闪一下
+  function applyTransform() {
+    var t = [];
+    if (dockSide === 'L') { t.push('translateX(14px)', 'rotate(' + dockTilt + 'deg)', 'scale(1.15)'); }
+    else if (dockSide === 'R') { t.push('translateX(-14px)', 'rotate(-' + dockTilt + 'deg)', 'scale(1.15)'); }
+    if (facing < 0) t.push('scaleX(-1)');
+    var smooth = dockSide && Date.now() > snapUntil;
+    stage.style.transition = smooth ? 'transform .9s ease-in-out' : 'none';
+    stage.style.transform = t.join(' ');
+    stage.style.transformOrigin = dockSide ? '52% 53%' : '50% 50%';
+  }
+  applyTransform();
+
+  /* 贴边时脑袋轻轻歪来歪去，像偷偷探出来看人 */
+  setInterval(function () {
+    if (!dockSide) return;
+    dockTilt = 48 + Math.random() * 14;
+    applyTransform();
+  }, 2600);
+
+  /* ---------------- 手动选动作（106 个，来自 anims.tsv） ---------------- */
+  window.petAction = function (key, labelIn) {
+    var label = labelIn || (window.ANIM_LABEL || {})[key];
+    if (!label) return;
+    clearTimeout(talkTimer); talkTimer = 0;
+    busy = true;
+    showVideo();
+    play('anim/' + key + '.webm', false);
+    scheduleTalk(9, 22);
+  };
+
+  /* ---------------- 说话状态 ---------------- */
+  var RECENT_MAX = 10;           // 最近说过的 10 句不重复
+  var COOLDOWN = 10 * 60 * 1000; // 同一句 10 分钟内不再说
+  var recent = [];
+  var lastUsed = {};
+  var lastTapAt = Date.now();
+  var lastGap = 0;
+
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  function usable(t) {
+    var u = lastUsed[t];
+    return (!u || (Date.now() - u) > COOLDOWN) && recent.indexOf(t) < 0;
+  }
+
+  function pickLine(name) {
+    var pool = LINES[name] || LINES.day;
+    var ok = pool.filter(usable);
+    if (ok.length) return pick(ok);
+    var loose = pool.filter(function (t) {
+      var u = lastUsed[t];
+      return !u || (Date.now() - u) > COOLDOWN;
+    });
+    return pick(loose.length ? loose : pool);
+  }
+
+  function showStatic() {
+    vids.forEach(function (el) { el.style.display = 'none'; el.style.opacity = 0; });
+    still.style.display = 'none';
+    img.style.display = 'block';
+  }
+  function showVideo() {
+    img.style.display = 'none';
+    still.style.display = 'none';
+    still.classList.remove('struggle');
+    vids.forEach(function (el) { el.style.display = 'block'; });
+  }
+  /* 拖动时窗口在飞，视频层跟不上会闪，改用定格图跟着走 */
+  function showStillDrag() {
+    vids.forEach(function (el) { el.style.display = 'none'; el.style.opacity = 0; });
+    img.style.display = 'none';
+    still.style.display = 'block';
+    still.classList.add('struggle');
+  }
+
+  function play(src, loop) {
+    var a = v, b = vids[cur === 0 ? 1 : 0];
+    if (b === a) b = vids[1 - cur];
+    b.loop = !!loop;
+    b.muted = true;
+    if (b.getAttribute('src') !== src) {
+      b.style.opacity = 0;
+      b.src = src;
+    } else {
+      try { b.currentTime = 0; } catch (e) {}
+    }
+    b.style.display = 'block';
+    var started = false;
+    function swap() {
+      if (started) return;
+      started = true;
+      b.style.opacity = 1;            // 新的这层淡入（盖在旧的上面）
+      var old = v;
+      v = b;
+      cur = vids.indexOf(b);
+      setTimeout(function () {         // 淡完之后才把旧的停掉、藏起来
+        if (v === old) return;
+        try { old.pause(); } catch (e) {}
+        old.style.opacity = 0;
+      }, 260);
+    }
+    var p = b.play();
+    if (p && p.then) p.then(swap).catch(swap);
+    else swap();
+  }
+
+  function backToIdle() {
+    busy = false;
+    if (eco) { v.pause(); showStatic(); }
+    else { showVideo(); play(pick(IDLE), true); }
+  }
+  vids.forEach(function (el) {
+    el.addEventListener('ended', function () { if (busy && el === v) backToIdle(); });
+  });
+
+  function say(t, ms) {
+    bub.textContent = t;
+    bub.classList.add('on');
+    recent.push(t);
+    if (recent.length > RECENT_MAX) recent.shift();
+    lastUsed[t] = Date.now();
+    if (bubbleTimer) clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(function () {
+      bub.classList.remove('on');
+      bubbleTimer = 0;
+    }, ms || 3200);
+  }
+
+  /* ---------------- 自言自语引擎 ---------------- */
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function scheduleTalk(minSec, maxSec) {
+    clearTimeout(talkTimer);
+    var lo = minSec || (eco ? 90 : 45);
+    var hi = maxSec || (eco ? 200 : 120);
+    lastGap = rand(lo, hi);
+    talkTimer = setTimeout(talkOnce, lastGap * 1000);
+  }
+
+  function talkOnce() {
+    talkTimer = 0;
+    if (docked) { return; }                       // 贴在边上时不说话
+    if (bubbleTimer) { scheduleTalk(); return; }  // 正在说话就往后顺延
+    var h = new Date().getHours();
+    var silence = (Date.now() - lastTapAt) / 60000;  // 距上次被戳多少分钟
+    var name;
+    if (Math.random() < 0.05) name = 'rare';
+    else if (silence > 10) name = 'lonely';
+    else if (h >= 23 || h < 6) name = 'night';
+    else name = 'day';
+    say(pickLine(name), name === 'rare' ? 4200 : 3200);
+    scheduleTalk();
+  }
+
+  function petTap() {
+    lastTapAt = Date.now();
+    clearTimeout(talkTimer);
+    talkTimer = 0;
+    if (busy) { say(pickLine('tap'), 1800); scheduleTalk(12, 30); return; }
+    busy = true;
+    showVideo();
+    play(pick(TAP), false);
+    say(pickLine('tap'), 1900);
+    scheduleTalk(12, 30);   // 被戳完隔一会儿才自言自语，不烦人
+  }
+
+  window.petTap = petTap;
+  window.petPause = function () {
+    vids.forEach(function (el) { try { el.pause(); } catch (e) {} });
+    clearTimeout(talkTimer); talkTimer = 0;
+    if (eco) showStatic();
+  };
+  /* 原生侧通知：'L'/'R' = 贴左/贴右边，'' = 回到悬空 */
+  window.petDock = function (side) {
+    docked = !!side;
+    dockSide = side || '';
+    document.body.className = side ? ('dock' + side) : '';
+    snapUntil = Date.now() + 1500;
+    // 摆正的一瞬间会重建视频层，可能漏出一帧黑底：藏两帧再露出来，眼睛看不到
+    stage.style.transition = 'none';
+    stage.style.opacity = '0';
+    applyTransform();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { stage.style.opacity = '1'; });
+    });
+    if (docked) {
+      clearTimeout(talkTimer); talkTimer = 0;
+      if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = 0; bub.classList.remove('on'); }
+    } else {
+      scheduleTalk(6, 16);
+    }
+  };
+  window.petResume = function () {
+    if (eco) { showStatic(); }
+    else if (!busy) { showVideo(); play(pick(IDLE), true); }
+    scheduleTalk();
+  };
+  /* 原生侧想让它主动说一句时调用 */
+  window.petSay = function (t, ms) { say(t || pickLine('day'), ms || 3200); };
+
+  /* 拖动中：播挣扎动画 */
+  window.petDragStart = function () {
+    dragging = true;
+    walking = false;
+    busy = true;
+    clearTimeout(talkTimer); talkTimer = 0;
+    showStillDrag();
+  };
+  window.petDragEnd = function () {
+    dragging = false;
+    busy = false;
+    still.classList.remove('struggle');
+    backToIdle();
+  };
+
+  /* 散步：Java 那边挪窗口，这边只管动画和朝向 */
+  window.petWalkStart = function (dir) {
+    if (dragging) return;
+    facing = dir < 0 ? -1 : 1;
+    applyTransform();
+    walking = true;
+    busy = false;
+    showVideo();
+    v.loop = true;
+    play(pick(WALK), true);
+    clearTimeout(talkTimer); talkTimer = 0;   // 走路时先不说话
+  };
+  window.petWalkStop = function () {
+    if (!walking) return;
+    walking = false;
+    backToIdle();
+    scheduleTalk(10, 30);
+  };
+
+  if (eco) {
+    showStatic();
+    vids.forEach(function (el) { el.muted = true; });
+  } else {
+    play(pick(IDLE), true);
+  }
+
+  // 启动：先安静一小会儿再开口，避免一放出来就说话
+  scheduleTalk(20, 45);
+</script>
+</body>
+</html>

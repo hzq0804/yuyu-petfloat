@@ -1,0 +1,17 @@
+# 大素材与产物（体积原因不进仓库）
+assets/runtime/
+assets/anim/
+out/
+out-public/
+classes/
+*.apk
+*.dex
+
+# 签名密钥，永远不要提交
+pet.keystore
+*.keystore
+*.jks
+
+# 备份/临时
+*.bak*
+*.log

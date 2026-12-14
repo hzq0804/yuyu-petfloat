@@ -1,0 +1,48 @@
+// Single-module project: the repository root *is* the Android application module.
+// Sources keep the layout that the on-device (aapt2 + dx) build uses: src/, res/, assets/.
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+android {
+    namespace 'com.dsha.petfloat'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.dsha.petfloat'
+        minSdk 23
+        targetSdk 23
+        versionCode 11
+        versionName '1.9'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+            jniLibs.srcDirs = []
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

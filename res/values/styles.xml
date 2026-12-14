@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WbTheme" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/wb_window_bg</item>
+        <item name="android:colorBackground">#101B2B</item>
+    </style>
+    <style name="WbChatTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#F5F8FC</item>
+        <item name="android:colorBackground">#F5F8FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F8FC</item>
+    </style>
+
+    <style name="WbWebTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

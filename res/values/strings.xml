@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">鱼鱼</string>
+    <string name="a11y_desc">鱼鱼悬浮窗保活服务：让桌面宠物持续显示在其他应用上层，退出应用也不消失。</string>
+</resources>

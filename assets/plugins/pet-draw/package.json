@@ -1,0 +1,10 @@
+{
+  "name": "pet-draw",
+  "version": "1.0.0",
+  "description": "鱼鱼生图插件：免费多源出图，原生和桌宠共用",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js" },
+  "engines": { "dsh": ">=0.2.2-rc.1" }
+}

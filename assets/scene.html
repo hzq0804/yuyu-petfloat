@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%;
+            -webkit-tap-highlight-color:transparent;touch-action:none}
+  #stage{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center}
+  #pet{position:relative;height:100%;aspect-ratio:550/1223;max-width:96%;
+       transform-origin:50% 88%;will-change:transform}
+  video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;
+        background:transparent;pointer-events:none;backface-visibility:hidden}
+  #idle{opacity:1}
+  #react{opacity:0;transition:opacity .16s linear}
+  #react.on{opacity:1}
+  #pet.spring{transition:transform .52s cubic-bezier(.2,1.5,.4,1)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="pet">
+    <video id="idle" muted autoplay loop playsinline preload="auto" src="anim/idle_live.webm"></video>
+    <video id="react" muted playsinline preload="auto" src="anim/react_live.webm"></video>
+  </div>
+</div>
+<script>
+  var pet=document.getElementById('pet');
+  var idle=document.getElementById('idle');
+  var react=document.getElementById('react');
+  var sx=0,sy=0,dx=0,dy=0,moved=false,downT=0,lastX=0,timer=null;
+  var MAX=120;
+  function k(v,m){return m*Math.tanh(v/(m*1.6));}
+
+  function setT(x,y,rot,sx_,sy_){
+    pet.style.transform='translate('+x+'px,'+y+'px) rotate('+rot+'deg) scale('+sx_+','+sy_+')';
+  }
+
+  pet.addEventListener('touchstart',function(e){
+    e.preventDefault();
+    pet.classList.remove('spring');
+    var t=e.touches[0];
+    sx=t.clientX; sy=t.clientY; lastX=t.clientX; dx=dy=0; moved=false; downT=Date.now();
+    setT(0,0,0,0.97,0.97);
+    timer=setTimeout(function(){ timer=null; if(!moved&&window.Pet) Pet.longPress(); },620);
+  },{passive:false});
+
+  pet.addEventListener('touchmove',function(e){
+    e.preventDefault();
+    var t=e.touches[0];
+    var mx=t.clientX-sx, my=t.clientY-sy;
+    if(Math.abs(mx)+Math.abs(my)>8){ moved=true; if(timer){clearTimeout(timer);timer=null;} }
+    var vx=t.clientX-lastX; lastX=t.clientX;
+    var rot=Math.max(-12,Math.min(12,vx*1.2));
+    var sx2=1-Math.min(.05,Math.abs(mx)/260*.05);
+    var sy2=1+Math.min(.06,Math.abs(my)/220*.06);
+    setT(k(mx,MAX),k(my,70),rot,sx2,sy2);
+  },{passive:false});
+
+  function end(){
+    if(timer){clearTimeout(timer);timer=null;}
+    var dur=Date.now()-downT;
+    if(!moved && dur<600){
+      if(window.Pet) Pet.tap();
+      playReact();
+    }
+    pet.classList.add('spring');
+    setT(0,0,0,1,1);
+  }
+  pet.addEventListener('touchend',function(e){e.preventDefault();end();},{passive:false});
+  pet.addEventListener('touchcancel',function(e){e.preventDefault();end();},{passive:false});
+
+  function playReact(){
+    try{
+      react.currentTime=0;
+      react.classList.add('on');
+      var p=react.play(); if(p&&p.catch) p.catch(function(){});
+      setTimeout(function(){ react.classList.remove('on'); },900);
+    }catch(err){}
+  }
+  window.__react=playReact;
+
+  // 视频被系统暂停后自动恢复
+  setInterval(function(){
+    if(idle.paused){ var p=idle.play(); if(p&&p.catch) p.catch(function(){}); }
+  },1200);
+</script>
+</body>
+</html>
